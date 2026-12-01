@@ -21,6 +21,14 @@ a row. A member marked "oneTime" gave once and is never asked for more.
 
 Exit status is 0 when there are no errors, 1 otherwise. Warnings never fail, and
 an unpaid contribution is neither -- it is a fact about the month.
+
+data/catalog.json lists the items the fund usually buys; expense descriptions are
+meant to come from it, and each item's "aliases" map the spellings of past rows
+(which are never edited) to its canonical name.
+
+Other code imports this module rather than running it: analyse(month) returns
+everything below as a dict, and normalize_name() is the one definition of "the
+same name" shared with the admin server.
 """
 
 import argparse
@@ -30,6 +38,7 @@ import json
 import pathlib
 import re
 import sys
+import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -45,6 +54,16 @@ MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
 REQUIRED_CONFIG_KEYS = ["fundName", "monthlyContribution", "currencySymbol",
                         "categories"]
+
+# A row for a month that has passed is a late payment, fine up to a year back.
+# Further than that is far likelier a typo ("2025-11" for "2026-11").
+LATE_MONTHS_MAX = 12
+
+# The name on a contribution row that offsets an overstated or duplicated
+# expense. It is not a person: never on the roster, never owed, never counted
+# as a payer. Expenses starting "Correction:" are its mirror image.
+CORRECTION = "Correction"
+CORRECTION_PREFIX = "Correction:"
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
@@ -76,6 +95,12 @@ def read_rows(path, report):
     if not path.exists():
         report.error(rel(path), "file is missing")
         return None
+
+    raw = path.read_bytes()
+    if raw and not raw.endswith(b"\n"):
+        report.warn(rel(path),
+                    "does not end with a newline -- appending a row with "
+                    "`echo >>` would glue it onto the last line")
 
     with open(path, newline="", encoding="utf-8") as fh:
         reader = csv.reader(fh)
@@ -157,6 +182,12 @@ def check_amount(where, value, report):
     return round(float(value) * 100)
 
 
+def months_between(earlier, later):
+    """Whole months from `earlier` to `later`, both YYYY-MM."""
+    return ((int(later[:4]) - int(earlier[:4])) * 12
+            + int(later[5:7]) - int(earlier[5:7]))
+
+
 def check_contributions(report):
     """Validates every row. Returns (total_cents, [(line, name, month, cents)]).
 
@@ -190,22 +221,29 @@ def check_contributions(report):
                 "this repository is public")
 
         # A later month is a payment in advance and is fine -- see
-        # print_advance(). An earlier one is a typo until a late-payment rule
-        # exists.
-        if not MONTH_RE.match(month):
-            report.error(where, f"month {month!r} is not YYYY-MM")
-        elif parsed_date and month < date_str[:7]:
+        # print_advance(). An earlier one is a late payment and is fine too, up
+        # to LATE_MONTHS_MAX months back; beyond that it is probably a typo.
+        if not valid_month(month):
+            report.error(where, f"month {month!r} is not YYYY-MM "
+                                "(MM must be 01 to 12)")
+        elif parsed_date and month < date_str[:7] \
+                and months_between(month, date_str[:7]) > LATE_MONTHS_MAX:
             report.error(where,
-                         f"month {month!r} is before date {date_str!r} -- a "
-                         "contribution is for the month it was paid in, or a "
-                         "later one when paid in advance")
+                         f"month {month!r} is more than {LATE_MONTHS_MAX} "
+                         f"months before date {date_str!r} -- a late payment "
+                         "can be up to a year behind; this is probably a typo")
 
         entries.append((line_no, name, month, cents))
 
     return total, entries
 
 
-def check_expenses(report, categories):
+def check_expenses(report, categories, descriptions=None):
+    """Validates every row and returns the total in cents.
+
+    When `descriptions` is a list, each row's description is appended to it so
+    the caller can hold them against the catalog.
+    """
     path = DATA / "expenses.csv"
     result = read_rows(path, report)
     if result is None:
@@ -224,6 +262,8 @@ def check_expenses(report, categories):
 
         if not description:
             report.error(where, "description is empty")
+        elif descriptions is not None:
+            descriptions.append(description)
 
         if category not in categories:
             report.error(
@@ -264,7 +304,121 @@ def check_config(report):
                     "repoUrl is empty -- the edit history link on budget.html "
                     "falls back to the URL hardcoded in the page")
 
+    if "taxName" in cfg and (not isinstance(cfg["taxName"], str)
+                             or not cfg["taxName"].strip()):
+        report.error(rel(path), f"taxName {cfg['taxName']!r} must be a "
+                                "non-empty string, e.g. \"IVA\"")
+    if "taxRate" in cfg:
+        rate = cfg["taxRate"]
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)) \
+                or not 0 <= rate <= 100:
+            report.error(rel(path), f"taxRate {rate!r} must be a number from "
+                                    "0 to 100 (a percentage)")
+
     return cfg
+
+
+def normalize_name(text):
+    """The one definition of "the same item name".
+
+    Accents dropped, case folded, whitespace collapsed -- so "Galletas  Ritz",
+    "galletas ritz" and "Galletás Ritz" are one item. The admin server and the
+    page use the same rule; keep them in step.
+    """
+    decomposed = unicodedata.normalize("NFD", text)
+    bare = "".join(c for c in decomposed
+                   if not unicodedata.category(c).startswith("M"))
+    return " ".join(bare.lower().split())
+
+
+def check_catalog(report, categories):
+    """Validates data/catalog.json.
+
+    Returns the set of normalized names and aliases an expense description may
+    use, or None when there is no usable catalog (missing, bad JSON, bad shape),
+    in which case descriptions are not held against it.
+    """
+    path = DATA / "catalog.json"
+    where = rel(path)
+    if not path.exists():
+        report.warn(where, "file is missing -- expense descriptions are not "
+                           "checked against a list of usual items")
+        return None
+
+    try:
+        catalog = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        report.error(f"{where}:{exc.lineno}",
+                     f"is not valid JSON ({exc.msg})")
+        return None
+
+    items = catalog.get("items") if isinstance(catalog, dict) else None
+    if not isinstance(items, list):
+        report.error(where, 'must be {"items": [...]} with items a list')
+        return None
+
+    known = {}                      # normalized text -> where it was first seen
+    for index, item in enumerate(items, start=1):
+        if not isinstance(item, dict):
+            report.error(where, f"item {index} is not an object")
+            continue
+        name = item.get("name")
+        label = f"item {index}" + (f" ({name!r})" if isinstance(name, str)
+                                   and name.strip() else "")
+
+        spellings = []              # (text, what it is), only the usable ones
+        if not isinstance(name, str) or not name.strip():
+            report.error(where, f"{label} needs a non-empty string name")
+        else:
+            spellings.append((name, "name"))
+
+        category = item.get("category")
+        if not isinstance(category, str) or category not in categories:
+            report.error(where,
+                         f"{label} has category {category!r}, which is not in "
+                         f"data/config.json ({', '.join(sorted(categories))})")
+
+        if not isinstance(item.get("iva"), bool):
+            report.error(where, f"{label} has iva {item.get('iva')!r} -- it "
+                                "must be true or false")
+
+        aliases = item.get("aliases", [])
+        if not isinstance(aliases, list) or not all(
+                isinstance(a, str) and a.strip() for a in aliases):
+            report.error(where, f"{label} has aliases {aliases!r} -- it must "
+                                "be a list of non-empty strings")
+        else:
+            spellings += [(a, "alias") for a in aliases]
+
+        for text, kind in spellings:
+            key = normalize_name(text)
+            if key in known:
+                report.error(where, f"{label} {kind} {text!r} duplicates "
+                                    f"{known[key]} -- every name and alias "
+                                    "must be unique")
+            else:
+                known[key] = f"the {kind} {text!r} of {label}"
+    return set(known)
+
+
+def check_descriptions(report, descriptions, known):
+    """Expense descriptions that are not in the catalog, each listed once.
+
+    Past rows are never edited, so the fix for an old spelling is an alias on
+    the catalog item, not a changed row.
+    """
+    path = DATA / "expenses.csv"
+    counts = {}
+    for description in descriptions:
+        if description.startswith(CORRECTION_PREFIX):
+            continue                      # an offsetting row, not a product
+        if normalize_name(description) not in known:
+            counts[description] = counts.get(description, 0) + 1
+    for description, count in counts.items():
+        report.warn(rel(path),
+                    f"{description!r} ({count} row{'s' if count != 1 else ''}) "
+                    "matches no item or alias in data/catalog.json -- add the "
+                    "item, or an alias on the item it means")
 
 
 def check_members(report, cfg):
@@ -322,9 +476,9 @@ def check_members(report, cfg):
             report.error(where,
                          f"member {name!r} looks like a full name -- first "
                          "names only, this repository is public")
-        if name.lower() in seen:
+        if normalize_name(name) in seen:
             report.warn(where, f"member {name!r} is listed twice")
-        seen.add(name.lower())
+        seen.add(normalize_name(name))
         if valid:
             roster.append({"name": name, "from": start, "to": end,
                            "oneTime": one_time})
@@ -365,14 +519,14 @@ def month_totals(entries, month):
 
     Payments arrive in parts -- $3.00 now, the other $2.00 next week -- so a
     person's standing for a month is the sum of their rows, never one of them.
-    Keyed by lowercased name, carrying the spelling used and the lines it came
+    Keyed by normalize_name(), carrying the spelling used and the lines it came
     from.
     """
     totals = {}
     for line_no, name, row_month, cents in entries:
         if row_month != month or not name:
             continue
-        key = name.lower()
+        key = normalize_name(name)
         if key not in totals:
             totals[key] = {"name": name, "cents": 0, "lines": []}
         totals[key]["cents"] += cents
@@ -389,7 +543,7 @@ def check_overpayments(report, entries, cuota, symbol="$"):
     typed where 5.00 was meant.
     """
     path = DATA / "contributions.csv"
-    for month in sorted({m for _, _, m, _ in entries if MONTH_RE.match(m)}):
+    for month in sorted({m for _, _, m, _ in entries if valid_month(m)}):
         for info in month_totals(entries, month).values():
             if info["cents"] <= cuota:
                 continue
@@ -415,7 +569,7 @@ def check_unknown_names(report, entries, roster, month):
     everybody learns to scroll past.
     """
     path = DATA / "contributions.csv"
-    known = {m["name"].lower() for m in roster}
+    known = {normalize_name(m["name"]) for m in roster}
     for key, info in sorted(month_totals(entries, month).items()):
         if key in known:
             continue
@@ -432,8 +586,8 @@ def check_out_of_range(report, entries, roster):
     month is wrong, or the roster's from/to is -- so every month is checked.
     """
     path = DATA / "contributions.csv"
-    by_name = {m["name"].lower(): m for m in roster}
-    for month in sorted({m for _, _, m, _ in entries if MONTH_RE.match(m)}):
+    by_name = {normalize_name(m["name"]): m for m in roster}
+    for month in sorted({m for _, _, m, _ in entries if valid_month(m)}):
         for key, info in sorted(month_totals(entries, month).items()):
             member = by_name.get(key)
             if member is None or in_range(member, month):
@@ -453,9 +607,9 @@ def dues(entries, members, cuota, month):
     on this list and nothing at all is wrong.
     """
     totals = month_totals(entries, month)
-    return [(name, totals.get(name.lower(), {}).get("cents", 0))
+    return [(name, totals.get(normalize_name(name), {}).get("cents", 0))
             for name in members
-            if totals.get(name.lower(), {}).get("cents", 0) < cuota]
+            if totals.get(normalize_name(name), {}).get("cents", 0) < cuota]
 
 
 def print_dues(month, owing, members, cuota, symbol):
@@ -486,7 +640,7 @@ def advance(entries, month):
     """
     return [(later, info["name"], info["cents"])
             for later in sorted({m for _, _, m, _ in entries
-                                 if MONTH_RE.match(m) and m > month})
+                                 if valid_month(m) and m > month})
             for _, info in sorted(month_totals(entries, later).items())]
 
 
@@ -540,6 +694,78 @@ def check_against_pantry_js(report, expected_cents):
     return actual
 
 
+def valid_month(month):
+    return bool(MONTH_RE.match(month)) and 1 <= int(month[5:]) <= 12
+
+
+def _run(month):
+    """Everything doctor knows about the ledger and `month`.
+
+    Returns (result, roster, checked_by_js): the analyse() dict, plus the two
+    things main() needs that are not part of its contract.
+    """
+    report = Report()
+    cfg = check_config(report)
+    categories = set(cfg.get("categories", {}))
+    roster = check_members(report, cfg)
+    cuota = check_contribution_amount(report, cfg)
+    symbol = cfg.get("currencySymbol") or "$"
+    known = check_catalog(report, categories)
+
+    contributed, all_entries = check_contributions(report)
+    # Correction rows count toward the balance (above) but are nobody's dues.
+    entries = [e for e in all_entries if e[1] != CORRECTION]
+    descriptions = []
+    spent = check_expenses(report, categories, descriptions)
+    if known is not None:
+        check_descriptions(report, descriptions, known)
+
+    if cuota:
+        check_overpayments(report, entries, cuota, symbol)
+    if roster:
+        check_unknown_names(report, entries, roster, month)
+        check_out_of_range(report, entries, roster)
+
+    balance = contributed - spent
+    checked_by_js = None
+    if report.ok():
+        checked_by_js = check_against_pantry_js(report, balance)
+
+    totals = month_totals(entries, month)
+    members = []
+    for name in active_members(roster, month):
+        paid = totals.get(normalize_name(name), {}).get("cents", 0)
+        members.append({"name": name, "paidCents": paid,
+                        "remainingCents": max(0, cuota - paid)})
+
+    result = {
+        "ok": report.ok(),
+        "errors": report.errors,
+        "warnings": report.warnings,
+        "month": month,
+        "balanceCents": balance,
+        "cuotaCents": cuota,
+        "symbol": symbol,
+        "members": members,
+        "advance": [{"name": name, "month": later, "cents": cents}
+                    for later, name, cents in advance(entries, month)],
+    }
+    return result, roster, checked_by_js
+
+
+def analyse(month=None):
+    """The ledger's health and `month`'s standing as plain data, in cents.
+
+    Never prints. Reads data/ at call time, so a caller can point DATA
+    elsewhere. `balanceCents` is computed even when there are errors, best
+    effort -- a file too broken to read counts as zero.
+    """
+    month = month or current_month()
+    if not valid_month(month):
+        raise ValueError(f"{month!r} is not a YYYY-MM month")
+    return _run(month)[0]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -551,54 +777,39 @@ def main(argv=None):
                         help="the month to check contributions for "
                              "(default: the current one)")
     args = parser.parse_args(argv)
-    if not MONTH_RE.match(args.month) or not 1 <= int(args.month[5:]) <= 12:
+    if not valid_month(args.month):
         parser.error(f"--month {args.month!r} is not a YYYY-MM month")
 
-    report = Report()
-    cfg = check_config(report)
-    categories = set(cfg.get("categories", {}))
-    roster = check_members(report, cfg)
-    cuota = check_contribution_amount(report, cfg)
-    symbol = cfg.get("currencySymbol") or "$"
+    result, roster, checked_by_js = _run(args.month)
+    errors, warnings = result["errors"], result["warnings"]
+    cuota, symbol = result["cuotaCents"], result["symbol"]
 
-    contributed, entries = check_contributions(report)
-    spent = check_expenses(report, categories)
-
-    if cuota:
-        check_overpayments(report, entries, cuota, symbol)
-    if roster:
-        check_unknown_names(report, entries, roster, args.month)
-        check_out_of_range(report, entries, roster)
-
-    balance = contributed - spent
-    checked_by_js = None
-    if report.ok():
-        checked_by_js = check_against_pantry_js(report, balance)
-
-    for line in report.errors:
+    for line in errors:
         print(f"error  {line}", file=sys.stderr)
     if not args.quiet:
-        for line in report.warnings:
+        for line in warnings:
             print(f"warn   {line}")
 
-    if not report.ok():
-        print(f"\n{len(report.errors)} error(s), "
-              f"{len(report.warnings)} warning(s). The ledger is not safe to "
-              "publish.", file=sys.stderr)
+    if not result["ok"]:
+        print(f"\n{len(errors)} error(s), {len(warnings)} warning(s). The "
+              "ledger is not safe to publish.", file=sys.stderr)
         return 1
 
     if not args.quiet:
         via = "confirmed against assets/pantry.js" if checked_by_js is not None \
             else "quickjs not installed, page arithmetic not cross-checked"
-        print(f"\nLedger is clean. Balance {money(balance, symbol)} ({via}).")
+        print(f"\nLedger is clean. Balance "
+              f"{money(result['balanceCents'], symbol)} ({via}).")
         if roster and cuota:
-            members = active_members(roster, args.month)
+            members = [m["name"] for m in result["members"]]
+            owing = [(m["name"], m["paidCents"]) for m in result["members"]
+                     if m["remainingCents"] > 0]
             print()
-            print_dues(args.month, dues(entries, members, cuota, args.month),
-                       members, cuota, symbol)
-        print_advance(advance(entries, args.month), symbol)
-        if report.warnings:
-            print(f"\n{len(report.warnings)} warning(s) above are open to-do "
+            print_dues(args.month, owing, members, cuota, symbol)
+        print_advance([(a["month"], a["name"], a["cents"])
+                       for a in result["advance"]], symbol)
+        if warnings:
+            print(f"\n{len(warnings)} warning(s) above are open to-do "
                   "items, not failures.")
     return 0
 

@@ -2,7 +2,7 @@
   "items": [
     {"name": "Agua", "category": "drinks", "iva": true, "aliases": []},
     {"name": "Barquillos", "category": "snacks", "iva": true, "aliases": []},
-    {"name": "Cable Lighting", "category": "other", "iva": true, "aliases": []},
+    {"name": "Cable Lightning", "category": "other", "iva": true, "aliases": ["Cable Lighting"]},
     {"name": "Colada Morada", "category": "snacks", "iva": true, "aliases": []},
     {"name": "Dispensador de Agua", "category": "supplements", "iva": true, "aliases": []},
     {"name": "Dulce de Leche", "category": "snacks", "iva": true, "aliases": []},

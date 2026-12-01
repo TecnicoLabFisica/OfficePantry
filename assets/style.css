@@ -225,6 +225,12 @@ a, button { -webkit-tap-highlight-color: transparent; }
   vertical-align: .1em;
 }
 
+/* "Bought ✓" on a suggestion */
+.tag.is-done {
+  background: color-mix(in srgb, var(--positive) 14%, transparent);
+  color: var(--positive);
+}
+
 /* category breakdown bar */
 .bar-track {
   height: 6px;
@@ -234,6 +240,66 @@ a, button { -webkit-tap-highlight-color: transparent; }
   margin-top: .45rem;
 }
 .bar-fill { height: 100%; background: var(--accent); border-radius: 3px; }
+
+/* ---------- gentle restock note, month groups ---------- */
+
+.restock {
+  display: inline-block;
+  margin-top: .7rem;
+  padding: .3rem .85rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: .85rem;
+  font-weight: 600;
+}
+.restock[hidden] { display: none; }
+
+.month-group + .month-group { border-top: 1px solid var(--border); }
+.month-group > summary {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 56px;
+  padding: .7rem 1rem;
+  list-style: none;
+  cursor: pointer;
+  background: var(--surface);
+  transition: background-color .2s ease;
+}
+.month-group > summary::-webkit-details-marker { display: none; }
+.month-group > summary::marker { content: ""; }
+.month-group > summary:hover { background: var(--surface-press); }
+.month-group > summary::after {      /* chevron */
+  content: "";
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  margin: 0 .25rem 0 auto;
+  border-right: 2px solid var(--ink-soft);
+  border-bottom: 2px solid var(--ink-soft);
+  opacity: .6;
+  transform: rotate(-45deg);
+  transition: transform .25s var(--ease);
+}
+.month-group[open] > summary::after { transform: rotate(45deg); }
+.month-group[open] > summary { border-bottom: 1px solid var(--border); }
+.month-head { flex: 1; min-width: 0; }
+.month-name { display: block; font-weight: 600; }
+.month-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .75rem;
+  font-size: .85rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.month-totals .is-in { color: var(--positive); }
+.month-totals .month-net { margin-left: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .month-group > summary::after { transition: none; }
+}
 
 /* ---------- states ---------- */
 

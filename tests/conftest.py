@@ -35,6 +35,13 @@ EXPENSES = """date,description,category,amount
 2026-04-07,Bag clips,other,0.10
 """
 
+# "Mixed nuts" (a fixture expense) is an alias of the catalog's "Mixed Nuts
+# Deluxe": past rows keep their old spelling, the catalog gives the new name.
+CATALOG = """{"items": [
+  {"name": "Mixed Nuts Deluxe", "category": "snacks", "iva": true, "aliases": ["Mixed nuts"]},
+  {"name": "Coffee beans", "category": "coffee", "iva": false, "aliases": []}
+]}"""
+
 LEDGER_MONTH = "2026-04"      # a month the fixture has rows in
 EMPTY_MONTH = "2026-12"       # a month it does not
 
@@ -51,4 +58,5 @@ def fixture_files(config_json):
         "data/config.json": config_json,
         "data/contributions.csv": CONTRIBUTIONS,
         "data/expenses.csv": EXPENSES,
+        "data/catalog.json": CATALOG,
     }

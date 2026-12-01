@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pantry Command Center</title>
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+
+<header class="masthead">
+  <h1>🛠️ Command center</h1>
+  <p class="period" data-period>Office Pantry admin</p>
+  <button type="button" class="info-btn" data-info-btn hidden
+          aria-label="How this tab works" popovertarget="info-sheet"><span aria-hidden="true">i</span></button>
+</header>
+
+<!-- Everything below is empty until the local server answers. This file is also
+     published on GitHub Pages, where it must say nothing but this. -->
+<p class="state" data-offline>This page runs locally: <code>python tools/admin.py</code></p>
+
+<div id="app" hidden>
+
+  <div class="topbar">
+    <button type="button" class="changes-badge" data-badge></button>
+    <nav class="segmented" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" data-tab-btn="dashboard">Home</button>
+      <button type="button" role="tab" data-tab-btn="payments">Payments</button>
+      <button type="button" role="tab" data-tab-btn="receipt">Receipt</button>
+      <button type="button" role="tab" data-tab-btn="catalog">Catalog</button>
+      <button type="button" role="tab" data-tab-btn="publish">Publish</button>
+    </nav>
+  </div>
+
+  <!-- ============ Dashboard ============ -->
+  <section data-tab="dashboard" role="tabpanel" hidden>
+    <div class="balance-card">
+      <p class="balance-label">Available</p>
+      <p class="balance-amount" data-balance>…</p>
+      <p class="balance-note" data-runway></p>
+    </div>
+
+    <div class="section">
+      <h2>Ledger check</h2>
+      <div class="panel" data-doctor></div>
+    </div>
+
+    <div class="section">
+      <h2 data-members-title>This month</h2>
+      <div class="panel pad">
+        <div class="chips" data-chips></div>
+        <button type="button" class="pill" data-copy-reminder>Copy reminder</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Recent</h2>
+      <div class="panel" data-recent></div>
+    </div>
+  </section>
+
+  <!-- ============ Payments ============ -->
+  <section data-tab="payments" role="tabpanel" hidden>
+    <div class="section first">
+      <h2>Payment</h2>
+      <div class="panel pad fields">
+        <div class="field">
+          <label for="pay-month">Paid for</label>
+          <select id="pay-month" data-pay-month></select>
+        </div>
+        <div class="field">
+          <label for="pay-date">Date received</label>
+          <input id="pay-date" type="date" data-pay-date>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 data-pay-title>Members</h2>
+      <div class="panel" data-pay-list></div>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="pill inline" data-pay-all>Select everyone owing</button>
+      <button type="button" class="pill inline" data-pay-none>Clear</button>
+    </div>
+    <button type="button" class="pill primary" data-pay-submit disabled>Record payments</button>
+  </section>
+
+  <!-- ============ Receipt ============ -->
+  <section data-tab="receipt" role="tabpanel" hidden>
+    <div class="section first">
+      <h2>Bill</h2>
+      <div class="panel pad fields">
+        <div class="field">
+          <label for="r-date">Date</label>
+          <input id="r-date" type="date" data-r-date>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Add a line</h2>
+      <div class="panel pad fields">
+        <div class="field search">
+          <label for="r-search">Item</label>
+          <input id="r-search" type="text" autocomplete="off" autocapitalize="off"
+                 spellcheck="false" placeholder="Search the catalog…" data-r-search
+                 role="combobox" aria-expanded="false" aria-controls="r-results">
+          <div class="results" id="r-results" role="listbox" data-r-results hidden></div>
+        </div>
+
+        <div class="entry-grid">
+          <div class="field">
+            <label for="r-qty">Qty</label>
+            <input id="r-qty" type="text" inputmode="numeric" value="1" data-r-qty class="num">
+          </div>
+          <div class="field">
+            <label for="r-price">Unit price (as printed)</label>
+            <input id="r-price" type="text" inputmode="decimal" placeholder="1.25"
+                   autocomplete="off" data-r-price class="num">
+          </div>
+        </div>
+
+        <div class="entry-foot">
+          <label class="switch-label">
+            <input type="checkbox" class="switch" data-r-iva>
+            <span data-r-iva-label>+ tax</span>
+          </label>
+          <output class="amount" data-r-linetotal>$0.00</output>
+        </div>
+
+        <div class="toolbar">
+          <button type="button" class="pill primary inline" data-r-add>Add line</button>
+          <button type="button" class="pill inline" data-r-new>+ New item</button>
+        </div>
+      </div>
+
+      <div class="panel pad fields newitem" data-r-newform hidden>
+        <p class="hint">A new catalog item. It is saved to <code>data/catalog.json</code> and added as a line.</p>
+        <div class="field">
+          <label for="ni-name">Name</label>
+          <input id="ni-name" type="text" autocomplete="off" data-ni-name>
+        </div>
+        <div class="field">
+          <label for="ni-cat">Category</label>
+          <select id="ni-cat" data-ni-cat></select>
+        </div>
+        <label class="switch-label">
+          <input type="checkbox" class="switch" data-ni-iva checked>
+          <span data-ni-iva-label>Usually has tax</span>
+        </label>
+        <div class="toolbar">
+          <button type="button" class="pill primary inline" data-ni-save>Save item</button>
+          <button type="button" class="pill inline" data-ni-cancel>Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Lines <span data-r-count></span></h2>
+      <div class="panel">
+        <div class="row master" data-r-master hidden>
+          <div class="row-main"><span class="row-title" data-r-master-label>All + tax</span></div>
+          <input type="checkbox" class="switch" data-r-all-iva aria-label="Apply tax to every line">
+        </div>
+        <div data-r-lines></div>
+        <div data-r-totals></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Check against the bill</h2>
+      <div class="panel pad fields">
+        <div class="field">
+          <label for="r-bill">Bill total (optional)</label>
+          <input id="r-bill" type="text" inputmode="decimal" placeholder="0.00"
+                 autocomplete="off" data-r-bill class="num">
+        </div>
+        <p class="match" data-r-match></p>
+        <button type="button" class="pill" data-r-absorb hidden></button>
+      </div>
+    </div>
+
+    <button type="button" class="pill primary" data-r-save disabled>Save receipt</button>
+  </section>
+
+  <!-- ============ Catalog ============ -->
+  <section data-tab="catalog" role="tabpanel" hidden>
+    <div class="section first">
+      <div class="fields">
+        <div class="field">
+          <label for="c-search" class="sr-only">Search</label>
+          <input id="c-search" type="search" placeholder="Search items…" autocomplete="off" data-c-search>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="pill" data-c-add>+ Add item</button>
+    <div class="panel" data-c-list></div>
+  </section>
+
+  <!-- ============ Publish ============ -->
+  <section data-tab="publish" role="tabpanel" hidden>
+    <div class="section first">
+      <h2>Ledger check</h2>
+      <div class="panel" data-pub-doctor></div>
+    </div>
+
+    <div class="section">
+      <h2>Changes in data/</h2>
+      <div class="panel pad">
+        <p class="notice is-error" data-pub-rewrites hidden></p>
+        <pre class="diff" data-pub-diff tabindex="0">Loading…</pre>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Commit</h2>
+      <div class="panel pad fields">
+        <div class="field">
+          <label for="pub-msg">Message</label>
+          <textarea id="pub-msg" rows="4" data-pub-msg spellcheck="false"></textarea>
+        </div>
+        <button type="button" class="pill primary" data-pub-commit disabled>Commit</button>
+        <pre class="output" data-pub-commit-out hidden></pre>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Push</h2>
+      <div class="panel pad fields">
+        <p class="notice" data-pub-branch hidden></p>
+        <button type="button" class="pill primary" data-pub-push disabled>Push</button>
+        <pre class="output" data-pub-push-out hidden></pre>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Discard</h2>
+      <div class="panel pad fields">
+        <p class="hint">Throws away uncommitted changes to tracked files in <code>data/</code>.
+          Untracked files are never deleted.</p>
+        <div class="field">
+          <label for="pub-discard">Type <code>discard</code> to enable</label>
+          <input id="pub-discard" type="text" autocomplete="off" data-pub-discard-text>
+        </div>
+        <button type="button" class="pill danger" data-pub-discard disabled>Discard uncommitted changes</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast" data-toast role="status" aria-live="polite"></div>
+
+<dialog data-confirm>
+  <form method="dialog">
+    <h3 data-confirm-title></h3>
+    <div class="dialog-body" data-confirm-body></div>
+    <div class="toolbar">
+      <button class="pill inline" value="cancel">Cancel</button>
+      <button class="pill primary inline" value="ok" data-confirm-ok>OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog data-item-dialog>
+  <form method="dialog" data-item-form>
+    <h3 data-item-title>Item</h3>
+    <div class="fields">
+      <div class="field">
+        <label for="it-name">Name</label>
+        <input id="it-name" type="text" autocomplete="off" data-it-name>
+      </div>
+      <div class="field">
+        <label for="it-cat">Category</label>
+        <select id="it-cat" data-it-cat></select>
+      </div>
+      <label class="switch-label">
+        <input type="checkbox" class="switch" data-it-iva>
+        <span data-it-iva-label>Usually has tax</span>
+      </label>
+      <div class="field">
+        <label for="it-aliases">Other spellings in old rows (one per line)</label>
+        <textarea id="it-aliases" rows="3" spellcheck="false" data-it-aliases></textarea>
+      </div>
+      <p class="notice is-error" data-it-error hidden></p>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="pill danger inline" data-it-delete>Delete</button>
+      <button type="button" class="pill inline" data-it-cancel>Cancel</button>
+      <button type="submit" class="pill primary inline" value="save" data-it-save>Save</button>
+    </div>
+  </form>
+</dialog>
+
+<aside class="sheet info-sheet" id="info-sheet" popover aria-labelledby="info-title">
+  <div class="sheet-grabber" aria-hidden="true"></div>
+  <header class="sheet-head">
+    <h2 id="info-title">How it works</h2>
+    <button class="sheet-close" type="button"
+            popovertarget="info-sheet" popovertargetaction="hide">Done</button>
+  </header>
+  <div class="info-track" data-info-track tabindex="0" role="region" aria-label="How this tab works"></div>
+  <div class="info-nav">
+    <button type="button" class="info-step" data-info-prev aria-label="Previous slide">‹</button>
+    <div class="info-dots">
+      <button type="button" class="info-dot" data-info-dot="0" aria-label="Slide 1" aria-current="true"></button>
+      <button type="button" class="info-dot" data-info-dot="1" aria-label="Slide 2"></button>
+      <button type="button" class="info-dot" data-info-dot="2" aria-label="Slide 3"></button>
+    </div>
+    <button type="button" class="info-step" data-info-next aria-label="Next slide">›</button>
+  </div>
+</aside>
+
+<script src="info.js"></script>
+<script src="admin.js"></script>
+<script>Admin.init()</script>
+</body>
+</html>

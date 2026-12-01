@@ -48,7 +48,32 @@ money cannot be double-counted at a month boundary.
 
 ## Admin: recording money
 
-Both files live in `data/`. Edit them on github.com (pencil icon) or locally.
+**The easy way: the command center.**
+
+```bash
+python tools/admin.py          # opens http://127.0.0.1:8765/tools/admin/
+```
+
+It's a local page in the same style as the site, and it never goes live. It has five
+tabs:
+
+- **Home** shows the balance, how many weeks it lasts, the ledger check, who has paid
+  this month, and a *Copy reminder* message for whoever hasn't.
+- **Payments** lets you tap the people who paid, for this month or in advance. The
+  amount defaults to what each person still owes, and partial payments are fine.
+- **Receipt** is for the items on a bill. Pick each one from the catalog, type the qty
+  and the price as printed, and toggle IVA (it remembers each item's usual setting). It
+  checks the total against the bill.
+- **Catalog** holds the items you usually buy (`data/catalog.json`), so every receipt
+  uses the same names.
+- **Publish** shows the ledger check and the diff. It suggests a commit message, then
+  has **Commit** and **Push** buttons.
+
+The page only ever appends rows, quotes commas for you, and runs `doctor.py` after
+every save. It also refuses to commit a ledger that has errors or edited past rows. The
+server listens on 127.0.0.1 only, and other websites cannot write through it.
+
+**By hand.** Both files live in `data/`. Edit them on github.com (pencil icon) or locally.
 
 **Someone paid their $5** — add a line to `data/contributions.csv`:
 
@@ -71,8 +96,14 @@ Rules that matter:
 - Categories: `snacks`, `drinks`, `coffee`, `supplements`, `other`
   (edit the list in `data/config.json`).
 - Wrap any description containing a comma in quotes: `"Water, snacks"`.
-- Never delete or edit a past row to correct a mistake — add a correcting row.
-  The commit history is what makes the ledger trustworthy.
+- Never delete or edit a past row to correct a mistake, and never use a negative
+  amount — add a row of the opposite kind. Too much recorded as an expense: a
+  contribution named `Correction` for the excess (`2026-12-02,Correction,2026-12,0.50`).
+  Too little: another expense starting `Correction:` (`Correction: Agua 2026-11-30`).
+  A contribution recorded twice: an expense `Correction: Ana 2026-11 overpaid`,
+  category `other`. The commit history is what makes the ledger trustworthy.
+- A late payment is fine: `month` can be up to 12 months before the date, and the
+  page tags it "Late". Further back is reported as a typo.
 
 Then check it:
 
@@ -161,8 +192,11 @@ contribution never breaks the suite.
 
 ```
 index.html              Balance and the three buttons
-budget.html             Balance, category breakdown, every transaction
-suggestions.html        Embedded form + current suggestions
+budget.html             Balance, runway, categories, most bought, transactions by month
+year.html               Year in review (?y=2026)
+suggestions.html        Embedded form + current suggestions, grouped with counts
+data/catalog.json       The items usually bought: name, category, IVA default, aliases
+tools/admin.py          Local command center (server); tools/admin/ is its page
 assets/pantry.js        CSV parsing, money maths, rendering
 assets/style.css        Mobile-first styling
 data/contributions.csv  Who paid in

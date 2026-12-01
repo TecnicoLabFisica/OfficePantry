@@ -1,0 +1,28 @@
+{
+  "items": [
+    {"name": "Agua", "category": "drinks", "iva": true, "aliases": []},
+    {"name": "Barquillos", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Cable Lighting", "category": "other", "iva": true, "aliases": []},
+    {"name": "Colada Morada", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Dispensador de Agua", "category": "supplements", "iva": true, "aliases": []},
+    {"name": "Dulce de Leche", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Galletas Ritz", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Galletas Siluet", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Galletas Wafer Leche", "category": "snacks", "iva": true, "aliases": ["Tuti Galletas Waffer Leche"]},
+    {"name": "Gomitas Tiburones", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Papas Habanero", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Ritz con Queso", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Tuti Almendras", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Tuti Arandanos", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Tuti Frutos Secos", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Tuti Funda", "category": "other", "iva": true, "aliases": []},
+    {"name": "Tuti Galletas con Chispas", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Tuti Gomitas", "category": "snacks", "iva": true, "aliases": ["Gomitas"]},
+    {"name": "Tuti Nueces", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Tuti Papas Cebolla", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Tuti Pasas", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Tuti Tangos", "category": "snacks", "iva": true, "aliases": []},
+    {"name": "Vasos desechables", "category": "supplements", "iva": true, "aliases": []},
+    {"name": "Yucas Picantes", "category": "snacks", "iva": true, "aliases": []}
+  ]
+}

@@ -54,6 +54,25 @@ money cannot be double-counted at a month boundary.
 python tools/admin.py          # opens http://127.0.0.1:8765/tools/admin/
 ```
 
+**Desktop icon.** `tools/launch_admin.sh` does the same without a terminal: it finds
+micromamba and the `office-pantry` environment itself, opens the page again if the command
+center is already running, and shows a dialog if it fails to start (log in
+`~/.cache/office-pantry/launch.log`). The server stays up in the background until you click
+Exit on the page (`pkill -f tools/admin.py` is the fallback). To get an icon on Linux, save this as
+`~/.local/share/applications/office-pantry-admin.desktop` (and a copy on the Desktop),
+with the paths pointing at your clone, then `chmod +x` both:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Office Pantry Admin
+Comment=Record money, commit and push the snack fund ledger
+Exec="/path/to/OfficePantry/tools/launch_admin.sh"
+Icon=/path/to/OfficePantry/tools/admin/icon.svg
+Terminal=false
+Categories=Office;
+```
+
 It's a local page in the same style as the site, and it never goes live. It has five
 tabs:
 
@@ -71,7 +90,9 @@ tabs:
 
 The page only ever appends rows, quotes commas for you, and runs `doctor.py` after
 every save. It also refuses to commit a ledger that has errors or edited past rows. The
-server listens on 127.0.0.1 only, and other websites cannot write through it.
+server listens on 127.0.0.1 only, and other websites cannot write through it. The
+**Exit** button at the top stops the server (it asks first if changes are not yet
+published).
 
 **By hand.** Both files live in `data/`. Edit them on github.com (pencil icon) or locally.
 

@@ -1226,3 +1226,34 @@ def test_who_paid_is_keyed_by_the_shared_normalizer(project):
     out = pay([{"name": "José", "cents": 300}])
     # 3.00 + 3.00 is over 5.00 only if both spellings are the same person
     assert len(out["warnings"]) == 1 and "adds up to $6.00" in out["warnings"][0]
+
+
+def test_shutdown_without_the_header_is_refused_and_the_server_keeps_running(server):
+    status, _, body = request(server, "POST", "/api/shutdown", "{}",
+                              {"Content-Type": "application/json"})
+    assert status == 403 and "error" in json.loads(body)
+    status, _, _ = request(server, "GET", "/api/state?month=" + MONTH)
+    assert status == 200
+
+
+def test_shutdown_from_a_foreign_host_is_refused(server):
+    status, _, _ = request(server, "POST", "/api/shutdown", "{}",
+                           {**POST_HEADERS, "Host": "evil.example"})
+    assert status == 403
+    status, _, _ = request(server, "GET", "/api/state?month=" + MONTH)
+    assert status == 200
+
+
+def test_shutdown_answers_then_stops_the_server(project):
+    srv = admin.make_server(0)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        status, _, body = request(srv.server_address[1], "POST", "/api/shutdown",
+                                  "{}", POST_HEADERS)
+        assert status == 200 and json.loads(body) == {"ok": True}
+        thread.join(5)
+        assert not thread.is_alive()
+    finally:
+        srv.shutdown()
+        srv.server_close()

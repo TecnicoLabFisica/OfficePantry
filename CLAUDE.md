@@ -14,6 +14,7 @@ python tools/doctor.py           # validates the ledger, says who still owes
 python tools/doctor.py --month 2026-08   # ask about a month that has passed
 python -m http.server 8000       # then open http://localhost:8000
 python tools/admin.py            # local command center: record money, commit, push
+tools/launch_admin.sh            # same, from a desktop icon (see README, "Desktop icon")
 ```
 
 `file://` does not work. The pages fetch the CSVs, which needs a real HTTP server.
@@ -86,6 +87,8 @@ These are load-bearing. Breaking one is a bug even when nothing fails.
   127.0.0.1, guards writes with `X-Pantry: 1` plus JSON plus a Host check, only appends
   to the CSVs, and refuses to commit when doctor fails or a past row changed. Dues and
   the roster reach `tools/admin/` only through its API, never through a static file.
+  `POST /api/shutdown` (same guards, waits for any write in progress) stops it; the
+  page's Exit button calls it.
 
 ## Layout
 

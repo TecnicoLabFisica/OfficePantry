@@ -17,6 +17,9 @@ Every /api request must carry a Host of 127.0.0.1 or localhost on this port (a
 page on another site reaching in through DNS rebinding would not), and every POST
 must carry `X-Pantry: 1` and a JSON content type -- which a web page on another
 origin cannot send without a CORS preflight this server never approves.
+
+To stop it, click Exit on the page (it calls POST /api/shutdown, with the same guards)
+or press Ctrl+C. The stop waits for any write in progress to finish.
 """
 
 import argparse
@@ -804,6 +807,8 @@ class Handler(BaseHTTPRequestHandler):
         problem = self.guard(post)
         if problem:
             return self.send_json(403, {"error": problem})
+        if post and url.path.rstrip("/") == "/api/shutdown":
+            return self.shutdown_server()
         routes = POST_ROUTES if post else GET_ROUTES
         route = routes.get(url.path.rstrip("/"))
         if route is None:
@@ -830,6 +835,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(500, {"error": "git took too long"})
         except Exception as exc:  # noqa: BLE001 -- a bug here must still answer in JSON
             self.send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+    def shutdown_server(self):
+        """Answer, then stop serve_forever -- never in the middle of a write."""
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+            if size > MAX_BODY:
+                return self.send_json(413, {"error": "request body is too large"})
+            self.rfile.read(size)
+        except ValueError as exc:
+            return self.send_json(400, {"error": f"bad request: {exc}"})
+        with LOCK:
+            self.send_json(200, {"ok": True})
+            # shutdown() blocks until serve_forever returns, so it needs its own thread
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
 
     def static(self, url_path):
         parts = [unquote(p) for p in url_path.split("/") if p]
@@ -878,9 +897,10 @@ def main(argv=None):
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nStopped.")
+        print()
     finally:
         server.server_close()
+    print("Stopped.")
     return 0
 
 

@@ -772,6 +772,29 @@ const Admin = (() => {
   function wire() {
     wireInfo();
     $('[data-badge]').addEventListener('click', () => setTab('publish'));
+    $('[data-exit]').addEventListener('click', async e => {
+      const btn = e.currentTarget, g = S.state.git;
+      if (g.dirtyFiles.length || g.ahead) {
+        const sure = await ask('Exit with unpublished changes?',
+          `${$('[data-badge]').textContent}. They stay saved on disk; you can publish them next time.`, 'Exit', true);
+        if (!sure) return;
+      }
+      btn.disabled = true;
+      try {
+        await api('shutdown', {});
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message, 'error');
+        return;
+      }
+      const note = $('[data-offline]');
+      $('#app').hidden = true;
+      $('[data-info-btn]').hidden = true;
+      note.hidden = false;
+      note.classList.remove('is-error');
+      note.textContent = 'Command center closed. You can close this tab.';
+      window.close();
+    });
     $$('[data-tab-btn]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tabBtn)));
 
     // dashboard

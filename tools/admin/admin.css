@@ -17,13 +17,18 @@ body.admin { max-width: 46rem; padding-bottom: 6rem; }
 /* ---------- top bar: badge + tabs ---------- */
 
 .topbar { position: sticky; top: 0; z-index: 5; padding: .5rem 0 .6rem; background: var(--bg); }
+.topbar-row { display: flex; gap: .5rem; align-items: center; margin-bottom: .5rem; }
 .changes-badge {
-  display: block; width: 100%; margin-bottom: .5rem; padding: .45rem .9rem; border: 0;
+  display: block; flex: 1; min-width: 0; padding: .45rem .9rem; border: 0;
   border-radius: 999px; background: var(--warn-soft); color: var(--accent);
   font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; text-align: center;
 }
 .changes-badge.is-clean { background: var(--accent-soft); color: var(--positive); }
 .changes-badge.is-error { background: var(--bad-soft); color: var(--negative); }
+.admin .pill.exit-btn {
+  flex: none; width: auto; min-height: 0; margin: 0; padding: .45rem .9rem;
+  background: var(--surface-press); color: var(--ink-soft); font-size: .88rem;
+}
 
 .segmented {
   display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-press);

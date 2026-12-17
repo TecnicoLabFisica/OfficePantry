@@ -18,6 +18,7 @@
     {"name": "Tuti Funda", "category": "other", "iva": true, "aliases": []},
     {"name": "Tuti Galletas con Chispas", "category": "snacks", "iva": true, "aliases": []},
     {"name": "Tuti Gomitas", "category": "snacks", "iva": true, "aliases": ["Gomitas"]},
+    {"name": "Tuti Mani Crocante", "category": "snacks", "iva": true, "aliases": []},
     {"name": "Tuti Nueces", "category": "snacks", "iva": true, "aliases": []},
     {"name": "Tuti Papas Cebolla", "category": "snacks", "iva": true, "aliases": []},
     {"name": "Tuti Pasas", "category": "snacks", "iva": true, "aliases": []},
